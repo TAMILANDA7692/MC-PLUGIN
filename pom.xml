@@ -32,11 +32,11 @@
      for what's available); the exact version rarely matters for the plain Bukkit/Vault
      APIs this plugin uses, but it must exist in the repo above. -->
     <dependency>
-        <groupId>io.papermc.paper</groupId>
-            <artifactId>paper-api</artifactId>
-            <version>1.21.4-R0.1-SNAPSHOT</version>
-            <scope>provided</scope>
-        </dependency>
+    <groupId>io.papermc.paper</groupId>
+    <artifactId>paper-api</artifactId>
+    <version>[26.2.build,)</version>
+    <scope>provided</scope>
+</dependency>
 
         <!-- Vault economy API -->
         <dependency>
