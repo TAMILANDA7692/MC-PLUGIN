@@ -1,0 +1,19 @@
+name: TGConnector
+main: com.tamilgames.tgconnector.TGConnector
+version: 1.0.0
+api-version: '1.21'
+author: TamilGames
+depend: [Vault]
+softdepend: [Essentials]
+description: Discord <-> Minecraft connector (whitelist DM flow, economy, live stats) for Tamil Games SMP
+
+commands:
+  tgc:
+    description: TGConnector admin/reload command
+    usage: /tgc reload
+    permission: tgconnector.admin
+
+permissions:
+  tgconnector.admin:
+    description: Access to TGConnector admin commands (approve/deny whitelist, reload)
+    default: op

@@ -1,0 +1,47 @@
+# ============================================
+#  TGConnector configuration
+#  Restart the server (or /tgc reload) after editing.
+# ============================================
+
+discord:
+  # Bot token from https://discord.com/developers/applications
+  token: "PUT_YOUR_BOT_TOKEN_HERE"
+  guild-id: "PUT_YOUR_DISCORD_SERVER_ID_HERE"
+  # command prefix used in Discord, e.g. "!tg whitelist"
+  prefix: "!tg"
+
+channels:
+  # Channel ID where completed whitelist Q&A embeds are posted (staff review).
+  whitelist-log: "CHANNEL_ID_HERE"
+  # Channel ID where !tg balance / !tg pay are allowed. Leave "any" to allow everywhere.
+  economy: "CHANNEL_ID_HERE"
+  # Channel ID that hosts the auto-updating live server status embed.
+  stats: "CHANNEL_ID_HERE"
+  # Where "!tg whitelist" itself may be typed. "any" = every channel in the guild.
+  whitelist-command-restrict: "any"
+
+server:
+  name: "Tamil Games SMP"
+  ip: "play.tamilgames.fun"
+  port: 25565
+  # Small image shown in the footer of the live stats embed (server icon/logo url)
+  footer-image-url: "https://i.imgur.com/your-logo.png"
+
+whitelist:
+  minimum-age: 10
+  # Auto-add to the vanilla whitelist.json once a staff member approves with "!tg approve <mcid>"
+  auto-apply-on-approve: true
+
+stats:
+  # How often the live status embed refreshes, in seconds. Keep >= 30 to respect Discord rate limits.
+  update-interval-seconds: 60
+
+economy:
+  currency-symbol: "₹"
+  currency-name: "Coins"
+  # Minimum pay amount that requires the Confirm/Cancel button (set to 0 to always require it)
+  confirm-above: 0
+
+messages:
+  embed-color: "#2ECC71"
+  error-color: "#E74C3C"
