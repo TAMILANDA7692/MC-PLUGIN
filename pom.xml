@@ -31,7 +31,8 @@
      (check https://repo.papermc.io/#browse/browse:maven-public:io%2Fpapermc%2Fpaper%2Fpaper-api
      for what's available); the exact version rarely matters for the plain Bukkit/Vault
      APIs this plugin uses, but it must exist in the repo above. -->
-            <groupId>io.papermc.paper</groupId>
+    <dependency>
+        <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
             <version>1.21.4-R0.1-SNAPSHOT</version>
             <scope>provided</scope>
