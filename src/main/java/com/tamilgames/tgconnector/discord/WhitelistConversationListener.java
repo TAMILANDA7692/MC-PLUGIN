@@ -7,6 +7,7 @@ import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 
@@ -36,26 +37,30 @@ public class WhitelistConversationListener extends ListenerAdapter {
     }
 
     /** Called by CommandListener when someone types "!tg whitelist". */
-    public void start(User user) {
+    public void start(User user, MessageChannel origin) {
         if (sessions.containsKey(user.getId())) {
-            user.openPrivateChannel().queue(dm ->
-                    dm.sendMessage("You already have a whitelist request in progress — please answer the question above first.").queue());
+            dm(user, origin, "You already have a request in progress. Answer the question above, or type `cancel`.");
             return;
         }
         var existing = plugin.whitelist().getByDiscordId(user.getId());
         if (existing.isPresent() && "whitelisted".equalsIgnoreCase(existing.get().status)) {
-            user.openPrivateChannel().queue(dm ->
-                    dm.sendMessage("You're already whitelisted! Use `!tg info @you` to see your profile.").queue());
+            dm(user, origin, "You're already whitelisted! Use `!tg info` in the server to see your profile.");
             return;
         }
 
-        WhitelistEntry entry = new WhitelistEntry(user.getId(), user.getName());
-        sessions.put(user.getId(), new Session(entry));
+        sessions.put(user.getId(), new Session(new WhitelistEntry(user.getId(), user.getName())));
+        dm(user, origin, "**Welcome to Tamil Games SMP whitelist!** One question at a time (type `cancel` to stop).\n\n**1) What is your age?**");
+    }
 
-        user.openPrivateChannel().queue(dm ->
-                dm.sendMessage("**Welcome to Tamil Games SMP whitelist!** I'll ask you a few quick questions, one at a time.\n\n**1) What is your age?**")
-                        .queue(ok -> {}, fail -> sessions.remove(user.getId()))
-        );
+    private void dm(User user, MessageChannel origin, String text) {
+        user.openPrivateChannel()
+                .flatMap(channel -> channel.sendMessage(text))
+                .queue(ok -> origin.sendMessage(user.getAsMention() + " Check your DMs 📩").queue(),
+                        fail -> {
+                            sessions.remove(user.getId());
+                            origin.sendMessage(user.getAsMention()
+                                    + " I couldn't DM you. Enable direct messages for this server and try again.").queue();
+                        });
     }
 
     @Override
@@ -68,6 +73,17 @@ public class WhitelistConversationListener extends ListenerAdapter {
 
         String answer = event.getMessage().getContentRaw().trim();
         var dm = event.getChannel();
+
+        if (answer.equalsIgnoreCase("cancel")) {
+            sessions.remove(event.getAuthor().getId());
+            dm.sendMessage("Request cancelled.").queue();
+            return;
+        }
+        // Embed fields have a length limit; long answers used to crash the log post.
+        if (answer.isEmpty() || answer.length() > 500) {
+            dm.sendMessage("Please reply with a short text answer (max 500 characters).").queue();
+            return;
+        }
 
         switch (session.step) {
             case AGE -> {
@@ -87,8 +103,15 @@ public class WhitelistConversationListener extends ListenerAdapter {
                 dm.sendMessage("**2) What is your Minecraft ID (in-game username)?**").queue();
             }
             case MC_ID -> {
-                if (answer.isEmpty() || answer.length() > 32) {
+                if (!answer.matches("[A-Za-z0-9_. ]{3,32}")) {
                     dm.sendMessage("That doesn't look like a valid Minecraft username. Try again.").queue();
+                    return;
+                }
+                boolean taken = plugin.whitelist().getByMcId(answer)
+                        .filter(e -> !e.discordId.equals(event.getAuthor().getId()))
+                        .isPresent();
+                if (taken) {
+                    dm.sendMessage("That username is already linked to another Discord account. Ask staff, or send a different one.").queue();
                     return;
                 }
                 session.entry.mcId = answer;
@@ -136,6 +159,7 @@ public class WhitelistConversationListener extends ListenerAdapter {
             return;
         }
 
+        String prefix = plugin.getConfig().getString("discord.prefix", "!tg");
         EmbedBuilder eb = EmbedUtil.base(plugin, "📝 New Whitelist Request")
                 .addField("Discord User", user.getAsMention() + " (`" + user.getId() + "`)", false)
                 .addField("Age", safe(entry.age), true)
@@ -144,7 +168,7 @@ public class WhitelistConversationListener extends ListenerAdapter {
                 .addField("Version", safe(entry.version), true)
                 .addField("How they found us", safe(entry.howKnow), false)
                 .addField("Status", "🟡 Pending", true)
-                .setFooter("Staff: use  !tg approve " + entry.mcId + "  or  !tg deny " + entry.mcId);
+                .setFooter("Staff: use  " + prefix + " approve " + entry.mcId + "  or  " + prefix + " deny " + entry.mcId);
 
         channel.sendMessage(user.getAsMention()).addEmbeds(eb.build()).queue();
     }

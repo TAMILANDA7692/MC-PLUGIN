@@ -32,7 +32,7 @@ public class EconomyManager {
     }
 
     public boolean isReady() {
-        return economy != null;
+        return economy != null || setup();
     }
 
     public double getBalance(OfflinePlayer player) {
@@ -49,7 +49,7 @@ public class EconomyManager {
      * main server thread. Returns null on success, or an error message on failure.
      */
     public String transfer(OfflinePlayer from, OfflinePlayer to, double amount) {
-        if (amount <= 0) return "Amount must be greater than zero.";
+        if (!Double.isFinite(amount) || amount <= 0) return "Amount must be greater than zero.";
 
         if (!economy.has(from, amount)) {
             return "Insufficient balance.";

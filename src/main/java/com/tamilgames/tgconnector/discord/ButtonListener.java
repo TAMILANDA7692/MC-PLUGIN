@@ -3,8 +3,8 @@ package com.tamilgames.tgconnector.discord;
 import com.tamilgames.tgconnector.TGConnector;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 
 public class ButtonListener extends ListenerAdapter {
 
@@ -31,7 +31,7 @@ public class ButtonListener extends ListenerAdapter {
             return;
         }
 
-        CommandListener.PENDING_PAYMENTS.remove(messageId);
+        if (!CommandListener.PENDING_PAYMENTS.remove(messageId, pending)) return;
         CommandListener.PENDING_PAYMENTS.remove("chat:" + pending.channelId + ":" + pending.senderDiscordId);
 
         // NOTE: an interaction can only be acknowledged ONCE. editComponents(...) below IS the

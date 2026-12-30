@@ -17,7 +17,7 @@ This project needs internet access to pull dependencies (Paper API, JDA, VaultAP
 on your own machine or in GitHub Actions/Codespaces — not inside this sandbox.
 
 ```bash
-# Requires JDK 17+ and Maven
+# Requires JDK 25 and Maven
 mvn clean package
 # -> target/TGConnector.jar
 ```

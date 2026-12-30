@@ -51,6 +51,12 @@ public class DiscordManager {
     public void stop() {
         if (jda != null) {
             jda.shutdown();
+            try {
+                if (!jda.awaitShutdown(java.time.Duration.ofSeconds(5))) jda.shutdownNow();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                jda.shutdownNow();
+            }
         }
     }
 

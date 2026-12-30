@@ -5,6 +5,8 @@ import com.tamilgames.tgconnector.util.EmbedUtil;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.exceptions.ErrorResponseException;
+import net.dv8tion.jda.api.requests.ErrorResponse;
 import org.bukkit.Bukkit;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -90,7 +92,14 @@ public class StatsEmbedTask {
         } else {
             channel.editMessageEmbedsById(messageId, eb.build()).queue(
                     ok -> {},
-                    fail -> channel.sendMessageEmbeds(eb.build()).queue(msg -> saveMessageId(msg.getId()))
+                    fail -> {
+                        if (fail instanceof ErrorResponseException e
+                                && e.getErrorResponse() == ErrorResponse.UNKNOWN_MESSAGE) {
+                            messageId = null; // posted again on the next tick
+                        } else {
+                            plugin.getLogger().warning("Stats update failed: " + fail.getMessage());
+                        }
+                    }
             );
         }
     }

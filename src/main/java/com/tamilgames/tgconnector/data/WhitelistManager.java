@@ -81,17 +81,17 @@ public class WhitelistManager {
         }
     }
 
-    public Optional<WhitelistEntry> getByDiscordId(String discordId) {
+    public synchronized Optional<WhitelistEntry> getByDiscordId(String discordId) {
         return Optional.ofNullable(entries.get(discordId));
     }
 
-    public Optional<WhitelistEntry> getByMcId(String mcId) {
+    public synchronized Optional<WhitelistEntry> getByMcId(String mcId) {
         return entries.values().stream()
                 .filter(e -> e.mcId != null && e.mcId.equalsIgnoreCase(mcId))
                 .findFirst();
     }
 
-    public Map<String, WhitelistEntry> all() {
-        return entries;
+    public synchronized Map<String, WhitelistEntry> all() {
+        return new LinkedHashMap<>(entries);
     }
 }

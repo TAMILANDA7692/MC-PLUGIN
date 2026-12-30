@@ -11,8 +11,8 @@ import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-import net.dv8tion.jda.api.interactions.components.ActionRow;
-import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import org.bukkit.Bukkit;
 
 import java.util.List;
@@ -61,6 +61,10 @@ public class CommandListener extends ListenerAdapter {
         if (event.getAuthor().isBot()) return;
         if (event.getChannelType() != ChannelType.TEXT) return;
 
+        // Only obey the configured server, otherwise admins of any other server could approve.
+        String guildId = plugin.getConfig().getString("discord.guild-id", "");
+        if (guildId.matches("\\d+") && !guildId.equals(event.getGuild().getId())) return;
+
         String raw = event.getMessage().getContentRaw().trim();
 
         // Fallback confirmation path: typing "confirm" instead of clicking the button.
@@ -76,6 +80,7 @@ public class CommandListener extends ListenerAdapter {
 
         String prefix = plugin.getConfig().getString("discord.prefix", "!tg");
         if (!raw.toLowerCase().startsWith(prefix.toLowerCase())) return;
+        if (raw.length() > prefix.length() && !Character.isWhitespace(raw.charAt(prefix.length()))) return;
 
         String[] args = raw.substring(prefix.length()).trim().split("\\s+");
         if (args.length == 0 || args[0].isBlank()) {
@@ -107,9 +112,7 @@ public class CommandListener extends ListenerAdapter {
             event.getChannel().sendMessage("Please use that command in the designated channel.").queue();
             return;
         }
-        plugin.discord().whitelistFlow().start(event.getAuthor());
-        event.getChannel().sendMessage(event.getAuthor().getAsMention()
-                + " I've sent you a DM to get started! 📩").queue();
+        plugin.discord().whitelistFlow().start(event.getAuthor(), event.getChannel());
     }
 
     // ---------------------------------------------------------- balance
@@ -160,7 +163,7 @@ public class CommandListener extends ListenerAdapter {
             event.getChannel().sendMessage("Amount must be a number, e.g. `!tg pay @player 100`.").queue();
             return;
         }
-        if (amount <= 0) {
+        if (!Double.isFinite(amount) || Math.round(amount * 100) <= 0) {
             event.getChannel().sendMessage("Amount must be greater than zero.").queue();
             return;
         }
@@ -189,7 +192,7 @@ public class CommandListener extends ListenerAdapter {
         WhitelistEntry target = targetOpt.get();
         MessageChannel channel = event.getChannel();
         String senderDiscordId = event.getAuthor().getId();
-        double amountFinal = amount;
+        double amountFinal = Math.round(amount * 100) / 100.0;
 
         PlayerLookup.resolve(plugin, sender, senderPlayer ->
                 PlayerLookup.resolve(plugin, target, targetPlayer -> {
@@ -197,6 +200,13 @@ public class CommandListener extends ListenerAdapter {
                     if (senderBal < amountFinal) {
                         channel.sendMessage("Insufficient balance. Your balance: "
                                 + plugin.economy().format(senderBal)).queue();
+                        return;
+                    }
+
+                    if (amountFinal < plugin.getConfig().getDouble("economy.confirm-above", 0)) {
+                        PaymentExecutor.execute(plugin, channel, new PendingPayment(
+                                senderDiscordId, senderPlayer.getUniqueId(), targetPlayer.getUniqueId(),
+                                sender.mcId, target.mcId, amountFinal, channel.getId()));
                         return;
                     }
 
@@ -222,8 +232,8 @@ public class CommandListener extends ListenerAdapter {
                                 PENDING_PAYMENTS.put("chat:" + channel.getId() + ":" + senderDiscordId, pending);
 
                                 Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, () -> {
-                                    PENDING_PAYMENTS.remove(msg.getId());
-                                    PENDING_PAYMENTS.remove("chat:" + channel.getId() + ":" + senderDiscordId);
+                                    PENDING_PAYMENTS.remove(msg.getId(), pending);
+                                    PENDING_PAYMENTS.remove("chat:" + channel.getId() + ":" + senderDiscordId, pending);
                                 }, 20L * 60);
                             });
                 })
@@ -285,9 +295,10 @@ public class CommandListener extends ListenerAdapter {
             event.getChannel().sendMessage("Usage: `!tg " + (approve ? "approve" : "deny") + " <mcid>`").queue();
             return;
         }
-        Optional<WhitelistEntry> entryOpt = plugin.whitelist().getByMcId(args[1]);
+        String mcName = String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length));
+        Optional<WhitelistEntry> entryOpt = plugin.whitelist().getByMcId(mcName);
         if (entryOpt.isEmpty()) {
-            event.getChannel().sendMessage("No pending request found for `" + args[1] + "`.").queue();
+            event.getChannel().sendMessage("No request found for `" + mcName + "`.").queue();
             return;
         }
         WhitelistEntry entry = entryOpt.get();
@@ -296,15 +307,19 @@ public class CommandListener extends ListenerAdapter {
 
         MessageChannel channel = event.getChannel();
 
-        if (approve && plugin.getConfig().getBoolean("whitelist.auto-apply-on-approve", true)) {
-            // PlayerLookup keeps the (possibly network-bound) name->UUID resolution off the
-            // main thread, then flips the whitelist flag once it's back on the main thread.
+        if (!approve) {
+            // Denying also removes an earlier approval from the server whitelist.
+            PlayerLookup.resolve(plugin, entry, offlinePlayer -> {
+                offlinePlayer.setWhitelisted(false);
+                channel.sendMessage("❌ Denied " + entry.mcId).queue();
+            });
+        } else if (plugin.getConfig().getBoolean("whitelist.auto-apply-on-approve", true)) {
             PlayerLookup.resolve(plugin, entry, offlinePlayer -> {
                 offlinePlayer.setWhitelisted(true);
                 channel.sendMessage("✅ Approved " + entry.mcId + " (added to the server whitelist)").queue();
             });
         } else {
-            channel.sendMessage((approve ? "✅ Approved " : "❌ Denied ") + entry.mcId).queue();
+            channel.sendMessage("✅ Approved " + entry.mcId).queue();
         }
     }
 
