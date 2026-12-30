@@ -3,23 +3,29 @@ name: Build TGConnector
 on:
   push:
     branches: [ main, master ]
-  workflow_dispatch:
+  pull_request:
+  workflow_dispatch: {}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
-      - name: Unzip source if uploaded
-        run: |
-          if [ -f MC-PLUGIN-fixed.zip ]; then unzip -o MC-PLUGIN-fixed.zip -x '.github/*'; fi
+          cache: maven
+
       - name: Build with Maven
         run: mvn -B clean package
-      - uses: actions/upload-artifact@v4
+
+      - name: Upload built jar
+        uses: actions/upload-artifact@v7
         with:
           name: TGConnector
           path: target/TGConnector.jar
+          if-no-files-found: error
